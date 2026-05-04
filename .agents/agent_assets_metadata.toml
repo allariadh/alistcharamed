@@ -1,0 +1,20 @@
+uploads = []
+outputs = []
+
+[[generated]]
+id = "cPN-qIiZwG0FHgEmMfa0C"
+uri = "file://artifacts/maconsultation/public/home-hero.png"
+type = "image"
+title = "Male doctor holding tablet"
+
+[[generated]]
+id = "8fZZzg4q3GLRVWQhOaN2Y"
+uri = "file://artifacts/maconsultation/public/medecin-hero.png"
+type = "image"
+title = "Male doctor at laptop"
+
+[[generated]]
+id = "LhWdEoipM26QcFOLwWclQ"
+uri = "file://artifacts/maconsultation/public/doctor-portrait.png"
+type = "image"
+title = "Pediatrician portrait"
