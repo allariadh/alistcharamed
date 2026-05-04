@@ -17,7 +17,6 @@ import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { useToast } from "@/hooks/use-toast";
 import { useState } from "react";
-import { supabase } from "@/lib/supabaseClient";
 
 const formSchema = z.object({
   fullName: z.string().min(2, "Le nom doit contenir au moins 2 caractères"),
@@ -45,79 +44,16 @@ export default function Booking() {
     },
   });
 
-  async function onSubmit(values: FormValues) {
+  async function onSubmit(_values: FormValues) {
     setIsSubmitting(true);
-    try {
-      // HTML date input already returns YYYY-MM-DD — correct format for Supabase DATE columns
-      const payload = {
-        full_name: values.fullName,
-        date_of_birth: values.dob || null,
-        phone: values.phone,
-        email: values.email,
-        symptoms: values.symptoms,
-        doctor_name: "Dr. Thomas Dubois",
-        specialty: "Pédiatre",
-        appointment_date: "2025-05-15",
-        appointment_time: "14:30",
-        consultation_type: "Téléconsultation vidéo",
-        status: "pending",
-      };
-
-      console.log("Inserting into appointments:", payload);
-
-      const { data, error } = await supabase
-        .from("appointments")
-        .insert([payload])
-        .select();
-
-      if (error) {
-        // Log the full Supabase error object for debugging
-        console.error("Supabase error:", {
-          message: error.message,
-          details: error.details,
-          hint: error.hint,
-          code: error.code,
-        });
-
-        // Build a readable message from Supabase's error fields
-        const parts: string[] = [];
-        if (error.message) parts.push(error.message);
-        if (error.details) parts.push(`Détails : ${error.details}`);
-        if (error.hint) parts.push(`Conseil : ${error.hint}`);
-        if (error.code) parts.push(`Code : ${error.code}`);
-
-        toast({
-          title: "Erreur Supabase",
-          description: parts.join(" — ") || "Erreur inconnue.",
-          variant: "destructive",
-        });
-        return;
-      }
-
-      console.log("Insert successful:", data);
-      setIsConfirmed(true);
-      toast({
-        title: "Rendez-vous confirmé !",
-        description: "Votre rendez-vous a bien été enregistré dans la base de données.",
-      });
-      form.reset();
-    } catch (err: unknown) {
-      // Catch unexpected JS errors (network failure, etc.)
-      const message =
-        err instanceof Error
-          ? err.message
-          : typeof err === "object" && err !== null && "message" in err
-          ? String((err as Record<string, unknown>).message)
-          : "Erreur réseau ou inattendue.";
-      console.error("Unexpected error:", err);
-      toast({
-        title: "Erreur inattendue",
-        description: message,
-        variant: "destructive",
-      });
-    } finally {
-      setIsSubmitting(false);
-    }
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    setIsSubmitting(false);
+    setIsConfirmed(true);
+    toast({
+      title: "Rendez-vous confirmé avec succès (Mode Démo)",
+      description: "Votre rendez-vous a bien été enregistré.",
+    });
+    form.reset();
   }
 
   return (
