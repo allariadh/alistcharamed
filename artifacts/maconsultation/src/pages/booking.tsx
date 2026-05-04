@@ -1,4 +1,4 @@
-import { Calendar, Video, Clock } from "lucide-react";
+import { Calendar, Video, Clock, CheckCircle } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
@@ -16,21 +16,25 @@ import {
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { useToast } from "@/hooks/use-toast";
-import { useLocation } from "wouter";
+import { useState } from "react";
+import { supabase } from "@/lib/supabaseClient";
 
 const formSchema = z.object({
-  fullName: z.string().min(2, "Le nom est requis"),
+  fullName: z.string().min(2, "Le nom doit contenir au moins 2 caractères"),
   dob: z.string().min(1, "Date de naissance requise"),
-  phone: z.string().min(10, "Numéro de téléphone invalide"),
-  email: z.string().email("Email invalide"),
-  symptoms: z.string().min(10, "Veuillez détailler vos symptômes"),
+  phone: z.string().min(8, "Numéro de téléphone invalide"),
+  email: z.string().email("Adresse email invalide"),
+  symptoms: z.string().min(10, "Veuillez détailler vos symptômes (min. 10 caractères)"),
 });
+
+type FormValues = z.infer<typeof formSchema>;
 
 export default function Booking() {
   const { toast } = useToast();
-  const [, setLocation] = useLocation();
-  
-  const form = useForm<z.infer<typeof formSchema>>({
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isConfirmed, setIsConfirmed] = useState(false);
+
+  const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
     defaultValues: {
       fullName: "",
@@ -41,12 +45,43 @@ export default function Booking() {
     },
   });
 
-  function onSubmit(values: z.infer<typeof formSchema>) {
-    toast({
-      title: "Rendez-vous confirmé !",
-      description: "Vous recevrez un email de confirmation avec le lien de connexion.",
-    });
-    setTimeout(() => setLocation("/"), 2000);
+  async function onSubmit(values: FormValues) {
+    setIsSubmitting(true);
+    try {
+      const { error } = await supabase.from("appointments").insert([
+        {
+          full_name: values.fullName,
+          date_of_birth: values.dob,
+          phone: values.phone,
+          email: values.email,
+          symptoms: values.symptoms,
+          doctor_name: "Dr. Thomas Dubois",
+          specialty: "Pédiatre",
+          appointment_date: "2025-05-15",
+          appointment_time: "14:30",
+          consultation_type: "Téléconsultation vidéo",
+          status: "pending",
+        },
+      ]);
+
+      if (error) throw error;
+
+      setIsConfirmed(true);
+      toast({
+        title: "Rendez-vous confirmé !",
+        description: "Vous recevrez un email de confirmation avec le lien de connexion.",
+      });
+      form.reset();
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : "Une erreur est survenue.";
+      toast({
+        title: "Erreur lors de la réservation",
+        description: message,
+        variant: "destructive",
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
   }
 
   return (
@@ -56,7 +91,7 @@ export default function Booking() {
       <main className="flex-1 py-10 md:py-16">
         <div className="container mx-auto px-4 max-w-5xl">
           <div className="mb-10">
-            <h1 className="text-3xl md:text-4xl font-extrabold text-foreground mb-2">
+            <h1 className="text-3xl md:text-4xl font-extrabold text-foreground mb-2" data-testid="text-booking-title">
               Prise de Rendez-vous
             </h1>
             <p className="text-muted-foreground">
@@ -69,7 +104,7 @@ export default function Booking() {
             <div className="lg:col-span-5 space-y-6">
               <div className="bg-card border border-border rounded-xl p-6 shadow-sm">
                 <h2 className="text-xl font-bold text-foreground mb-6">Résumé de la consultation</h2>
-                
+
                 <div className="flex items-center gap-4 mb-8">
                   <div className="w-16 h-16 rounded-full overflow-hidden border border-border shrink-0">
                     <img src="/doctor-portrait.png" alt="Dr. Thomas Dubois" className="w-full h-full object-cover" />
@@ -82,7 +117,7 @@ export default function Booking() {
 
                 <div className="space-y-6">
                   <div>
-                    <div className="text-sm font-bold text-muted-foreground mb-2">DATE & HEURE</div>
+                    <div className="text-xs font-bold uppercase tracking-widest text-muted-foreground mb-2">Date &amp; Heure</div>
                     <div className="flex items-center gap-2 text-foreground font-medium">
                       <Calendar className="w-5 h-5 text-primary" />
                       <span>Jeudi 15 Mai à 14h30</span>
@@ -90,7 +125,7 @@ export default function Booking() {
                   </div>
 
                   <div>
-                    <div className="text-sm font-bold text-muted-foreground mb-2">TYPE DE CONSULTATION</div>
+                    <div className="text-xs font-bold uppercase tracking-widest text-muted-foreground mb-2">Type de consultation</div>
                     <div className="flex items-center gap-2 text-foreground font-medium">
                       <Video className="w-5 h-5 text-primary" />
                       <span>Téléconsultation vidéo</span>
@@ -98,9 +133,9 @@ export default function Booking() {
                   </div>
                 </div>
 
-                <div className="mt-8 bg-blue-50 dark:bg-blue-950/20 p-4 rounded-lg border border-blue-100 dark:border-blue-900/50 flex gap-3">
-                  <Clock className="w-5 h-5 text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />
-                  <p className="text-sm text-blue-800 dark:text-blue-300">
+                <div className="mt-8 bg-blue-50 p-4 rounded-lg border border-blue-100 flex gap-3">
+                  <Clock className="w-5 h-5 text-blue-600 shrink-0 mt-0.5" />
+                  <p className="text-sm text-blue-800">
                     Veuillez vous connecter 5 minutes avant le début de la consultation.
                   </p>
                 </div>
@@ -110,99 +145,138 @@ export default function Booking() {
             {/* Right Column - Form */}
             <div className="lg:col-span-7">
               <div className="bg-card border border-border rounded-xl p-6 md:p-8 shadow-sm">
-                <h2 className="text-xl font-bold text-foreground mb-6">Informations du patient</h2>
-                
-                <Form {...form}>
-                  <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-                    <div className="grid md:grid-cols-2 gap-6">
-                      <FormField
-                        control={form.control}
-                        name="fullName"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Nom complet</FormLabel>
-                            <FormControl>
-                              <Input placeholder="Jean Dupont" {...field} data-testid="input-booking-name" />
-                            </FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-                      
-                      <FormField
-                        control={form.control}
-                        name="dob"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Date de naissance</FormLabel>
-                            <FormControl>
-                              <Input type="date" {...field} data-testid="input-booking-dob" />
-                            </FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-                    </div>
 
-                    <div className="grid md:grid-cols-2 gap-6">
-                      <FormField
-                        control={form.control}
-                        name="phone"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Numéro de téléphone</FormLabel>
-                            <FormControl>
-                              <Input type="tel" placeholder="06 12 34 56 78" {...field} data-testid="input-booking-phone" />
-                            </FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-                      
-                      <FormField
-                        control={form.control}
-                        name="email"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Adresse email</FormLabel>
-                            <FormControl>
-                              <Input type="email" placeholder="jean.dupont@email.com" {...field} data-testid="input-booking-email" />
-                            </FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
+                {isConfirmed ? (
+                  <div className="flex flex-col items-center justify-center py-12 text-center gap-4" data-testid="status-booking-confirmed">
+                    <div className="bg-green-100 rounded-full p-4">
+                      <CheckCircle className="w-12 h-12 text-green-600" />
                     </div>
+                    <h2 className="text-2xl font-bold text-foreground">Rendez-vous confirmé !</h2>
+                    <p className="text-muted-foreground max-w-sm">
+                      Votre rendez-vous avec Dr. Thomas Dubois a bien été enregistré. Un email de confirmation vous sera envoyé.
+                    </p>
+                    <Button
+                      variant="outline"
+                      className="mt-4"
+                      onClick={() => setIsConfirmed(false)}
+                      data-testid="button-booking-new"
+                    >
+                      Prendre un autre rendez-vous
+                    </Button>
+                  </div>
+                ) : (
+                  <>
+                    <h2 className="text-xl font-bold text-foreground mb-6">Informations du patient</h2>
 
-                    <FormField
-                      control={form.control}
-                      name="symptoms"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Motif / symptômes</FormLabel>
-                          <FormControl>
-                            <Textarea 
-                              placeholder="Décrivez brièvement la raison de votre consultation..." 
-                              className="min-h-[100px] resize-none" 
-                              {...field} 
-                              data-testid="input-booking-symptoms"
-                            />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
+                    <Form {...form}>
+                      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+                        <div className="grid md:grid-cols-2 gap-6">
+                          <FormField
+                            control={form.control}
+                            name="fullName"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel>Nom complet</FormLabel>
+                                <FormControl>
+                                  <Input placeholder="Ex: Jean Dupont" {...field} data-testid="input-booking-name" />
+                                </FormControl>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
 
-                    <div className="pt-4">
-                      <Button type="submit" size="lg" className="w-full h-14 text-lg font-bold" data-testid="button-booking-submit">
-                        ✓ Confirmer le rendez-vous
-                      </Button>
-                      <p className="text-center text-xs text-muted-foreground mt-4">
-                        En confirmant, vous acceptez les conditions d'utilisation de la plateforme.
-                      </p>
-                    </div>
-                  </form>
-                </Form>
+                          <FormField
+                            control={form.control}
+                            name="dob"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel>Date de naissance</FormLabel>
+                                <FormControl>
+                                  <Input type="date" {...field} data-testid="input-booking-dob" />
+                                </FormControl>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+                        </div>
+
+                        <div className="grid md:grid-cols-2 gap-6">
+                          <FormField
+                            control={form.control}
+                            name="phone"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel>Numéro de téléphone</FormLabel>
+                                <FormControl>
+                                  <Input type="tel" placeholder="+33 6 12 34 56 78" {...field} data-testid="input-booking-phone" />
+                                </FormControl>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+
+                          <FormField
+                            control={form.control}
+                            name="email"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel>Adresse email</FormLabel>
+                                <FormControl>
+                                  <Input type="email" placeholder="jean.dupont@exemple.com" {...field} data-testid="input-booking-email" />
+                                </FormControl>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+                        </div>
+
+                        <FormField
+                          control={form.control}
+                          name="symptoms"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Motif de la consultation ou symptômes</FormLabel>
+                              <FormControl>
+                                <Textarea
+                                  placeholder="Décrivez brièvement les raisons de votre consultation..."
+                                  className="min-h-[120px] resize-none"
+                                  {...field}
+                                  data-testid="input-booking-symptoms"
+                                />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+
+                        <div className="pt-2">
+                          <Button
+                            type="submit"
+                            size="lg"
+                            className="w-full h-14 text-base font-bold"
+                            disabled={isSubmitting}
+                            data-testid="button-booking-submit"
+                          >
+                            {isSubmitting ? (
+                              <span className="flex items-center gap-2">
+                                <span className="animate-spin rounded-full h-4 w-4 border-2 border-white border-t-transparent" />
+                                Envoi en cours...
+                              </span>
+                            ) : (
+                              <span className="flex items-center gap-2">
+                                <CheckCircle className="w-5 h-5" />
+                                Confirmer le rendez-vous
+                              </span>
+                            )}
+                          </Button>
+                          <p className="text-center text-xs text-muted-foreground mt-4">
+                            En confirmant, vous acceptez les conditions d'utilisation de la plateforme.
+                          </p>
+                        </div>
+                      </form>
+                    </Form>
+                  </>
+                )}
               </div>
             </div>
           </div>
